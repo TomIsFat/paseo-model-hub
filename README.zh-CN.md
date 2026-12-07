@@ -1,206 +1,102 @@
-<div align="center">
+# Model Hub · 模型中心
 
-<img src="assets/banner.zh-CN.png" alt="Paseo Providers Manager" width="100%" />
+[English](README.md) · [原项目](https://github.com/LucasLan666666/paseo-providers-manager) · [MIT 许可证](LICENSE)
 
-<p>
-  <a href="./README.md">English</a> | <strong>简体中文</strong>
-</p>
+集中管理 Paseo 的 AI 网关连接、模型配置、近期表现与剪贴板批量迁移。
 
-<p>
-  <a href="https://github.com/LucasLan666666/paseo-providers-manager/actions/workflows/ci.yml"><img src="https://github.com/LucasLan666666/paseo-providers-manager/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Paseo-%3E%3D0.17.4-2563EB?style=flat" alt="Paseo >= 0.17.4" />
-  <a href="https://github.com/LucasLan666666/paseo-providers-manager/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/version-v0.1.0-0F766E?style=flat" alt="Version v0.1.0" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B5563?style=flat" alt="MIT License" /></a>
-</p>
+本项目基于 **LucasLan666666 的 Providers Manager**（上游提交 `486edec`）修改。原作者实现了共享连接管理和各 Agent 适配；此 Fork 增加实际对话表现观察、排序选模、批量导入导出、同 ID 覆盖及界面适配。由 [TomIsFat](https://github.com/TomIsFat) 为个人使用维护，并非原作者的官方版本。保留原版权声明和 MIT 许可证。
 
-<p>
-  <strong>一次配置共享 AI 网关连接，统一接入 <a href="https://paseo.sh">Paseo</a> 中的各类编码 Agent。</strong><br />
-  自动拉取网关模型目录，基于 <a href="https://models.dev">models.dev</a> 匹配上下文窗口与最大输出上限，并一键生成可用于新建会话选择器的 Paseo Provider。
-</p>
+## 安装与更新
 
-</div>
+主机和客户端需要 **Paseo 0.17.4 或更新的兼容版本**，启用插件，并提前安装要使用的 Agent CLI。验证环境为 Linux、Paseo 0.19.1 和浏览器；原生 iOS/Android App 尚未实机验证。
 
----
+直接从 GitHub 安装：
 
-## 为什么需要 Providers Manager
-
-每个编码 Agent CLI 管理自定义网关、API Key 和模型上限的方式各不相同——环境变量、JSON 模型表、自定义 Provider 文件或独立配置目录。每当更换中转网关密钥、或想把刚发布的新模型同步到 Claude Code、Codex、OpenCode、Pi、Oh My Pi、Copilot、Antigravity 和 fx 时，逐个手改配置既繁琐又容易出错。
-
-**Providers Manager** 在 Paseo 内部将**网关连接**与**各 Agent 的模型选择**解耦：
-
-- **共享网关连接，一处修改全局生效** — 网关地址、协议、API Key 与模型参数保存在共享连接上；更换地址或密钥时，所有引用该连接的 Agent 配置同步更新。
-- **按 Agent 独立选模型与默认模型** — 每个 Agent 可从兼容连接中勾选自己的对话模型子集并指定默认模型，在 Paseo 中自动生成独立 Provider（如 `Claude Code · OpenRouter`、`Oh My Pi · Local Gateway`）。
-- **自动匹配 `models.dev` 容量与能力** — 保存或刷新连接时拉取网关模型列表，优先按厂商官方条目匹配上下文窗口、最大输出与能力标记（`推理`、`图片输入`、`工具调用`）。
-- **清晰区分确定值与待确认项** — 精确匹配的值直接使用并标明来源；同系列推测、第三方目录或未公布输出上限的条目会标为**待确认**，支持逐条或一键采用。嵌入、重排、图像、音频、视频等非对话模型自动灰显且不可勾选。
-- **零 Token 配置校验 + 实时连通性探针** — **测试全部模型**重新读取模型目录并检查实际生成的配置参数，不发推理请求、不消耗 Token；模型面板中的**发送测试请求**可向每个已选对话模型发送极短探针并就地显示结果。
-- **变更不打断运行中会话** — 配置更新后，旧的生成目录会保留 7 天缓冲期再自动清理，避免正在运行的 Agent 会话中途丢失配置。
-- **原生双语界面** — 默认跟随 Paseo 语言，支持在当前设备上单独切换**简体中文**或 **English**。
-
-## 动态演示
-
-<div align="center">
-  <img src="assets/demo.zh-CN.gif" alt="Providers Manager 使用演示：选择 Agent、复用共享网关连接、勾选模型并在新建会话选择器中直接使用" width="100%" />
-</div>
-
-*选择 Agent、复用已有网关连接、勾选自动匹配上限的模型，并在 Paseo 新建会话选择器中直接使用生成的 Provider。*
-
-## 工作原理
-
-```mermaid
-flowchart LR
-  GW["AI 网关<br/>(Chat / Responses /<br/>Anthropic / Gemini)"] -->|"拉取模型目录"| CONN["共享连接库<br/>(地址、密钥、模型与上限)"]
-  MDEV["models.dev<br/>(无凭据查询)"] -->|"上下文窗口、最大输出、<br/>模型能力"| CONN
-  CONN -->|"各 Agent 独立绑定<br/>(已选模型 + 默认模型)"| ADAPTERS["Agent 适配器<br/>(Claude, Codex, Copilot,<br/>OpenCode, Pi, OMP,<br/>Antigravity, fx)"]
-  ADAPTERS -->|"生成 Provider 条目<br/>与独立配置目录"| PASEO["Paseo Providers<br/>与新建会话选择器"]
+```bash
+paseo plugin add git:TomIsFat/paseo-model-hub
 ```
+
+也可以在目标主机的 **设置 → 插件** 中，将 `git:TomIsFat/paseo-model-hub` 填入插件来源。无需先上架市场；本项目目前尚未提交市场审核。
+
+更新：
+
+```bash
+paseo plugin update paseo-model-hub
+```
+
+指定安装本次版本时加 `--ref v0.3.0`；之后普通 Git 更新跟随仓库默认分支。
+
+**每台主机只启用一个管理器。** 本插件与原版 Providers Manager、早期本地 history 增强版共用数据目录和生成的 Provider ID。切换前先导出连接，然后停用旧管理器，再启用 Model Hub；可以保留旧安装以便回退，不能同时启用。
+
+公开版安装 ID 为 `paseo-model-hub`，早期本地版为 `paseo-providers-manager-history`。连接数据目录兼容；设备上的插件语言偏好可能需要重新设置。
+
+## 功能
+
+- 一次配置网关地址、协议和 API Key，为不同 Agent 分别选择模型及默认模型。
+- 根据网关目录和 models.dev 匹配上下文、输出上限及能力，支持手动覆盖；不确定值明确标记。
+- 输入框旁的 **可用模型** 按近期表现选模；新会话可跨网关，已有会话限定当前 Provider。
+- 每个模型最多保留最近 10 次观测，显示成功率、首次响应、流式速度或回复效率；打开选择器不发送测试请求。
+- 批量导出和导入连接；相同 ID 覆盖，不存在则新增。
+- 跟随 Paseo 语言或按设备选择简体中文/English。桌面为标准工具栏图标，手机/窄屏为智能体设置面板中的整行入口。
+
+## 当前界面
+
+截图使用模拟连接和模型观测数据：
+
+<img src="assets/screenshots/model-hub-import.png" alt="批量导入，按相同 ID 覆盖" width="320" />
+<img src="assets/screenshots/model-hub-picker.png" alt="可用模型及近期表现" width="263" />
 
 ## 支持的 Agent
 
-插件为每个 Agent 实现了契合其 CLI 机制的适配器：
+| Agent | 支持范围 |
+| --- | --- |
+| Claude Code | Anthropic Messages |
+| Codex | OpenAI Responses，支持模型别名和思考强度设置 |
+| GitHub Copilot | Chat Completions、Responses、Anthropic Messages |
+| OpenCode | Chat Completions、Responses、Anthropic Messages |
+| Pi / Oh My Pi | Chat Completions、Responses、Anthropic Messages |
+| Antigravity | Gemini 兼容网关，模型需映射到 CLI 支持的选择器 ID |
+| fx | Chat Completions、Responses、Anthropic Messages |
+| Muse Code / Hoplite | 查看自身账号/项目模型目录，尚无已验证的自定义网关接入 |
 
-| Agent | 支持协议 | 接入方式 |
-| --- | --- | --- |
-| **Claude Code** | Anthropic Messages | 写入网关启动配置；仅对 Claude Code 内置表不认识的模型或手动覆盖项写入容量上限。 |
-| **Codex** | OpenAI Responses | 精确匹配的内置模型保留 Codex 自带上限与推理强度档位；支持按连接配置别名映射、允许档位与手动覆盖并写入生成的模型目录。 |
-| **GitHub Copilot** | Chat Completions、Responses、Anthropic Messages | 通过 Copilot CLI 的自定义提供商（providers）配置文件接入网关。 |
-| **OpenCode** | Chat Completions、Responses、Anthropic Messages | 逐模型写入上限与能力标记至私有配置与密钥文件，并在会话打开时按连接注入以隔离多网关。 |
-| **Pi** | Chat Completions、Responses、Anthropic Messages | 逐模型写入上下文窗口、最大输出与能力标记。 |
-| **Oh My Pi** | Chat Completions、Responses、Anthropic Messages | 逐模型写入上下文窗口、最大输出与能力标记。 |
-| **Antigravity** | Gemini | 通过原生 `agy` ACP 会话接入 Gemini 兼容网关，并将网关模型映射到 `agy` 内置模型名（如 `gemini-4-argon`、`gemini-3.1-pro`，可选 `-low`/`-medium`/`-high`/`-xhigh`）。 |
-| **fx** | Chat Completions、Responses、Anthropic Messages | 将网关与逐模型参数写入 fx 的 `settings.json`。 |
-| **Muse Code / Hoplite** | 原生账号目录 | 暂无可验证的自定义推理网关接口，仅支持检查并使用其各自账号/项目的原生模型目录。 |
+适配器来自上游；实际兼容性取决于已安装 CLI 暴露的模型和事件，本 Fork 尚未逐一实测所有 CLI 与网关组合。
 
-## 界面截图
+## 两台主机迁移配置
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="assets/screenshots/agents.zh-CN.png" alt="Agent 管理视图" />
-      <p align="center"><sub><strong>Agent 视图</strong> — 按 Agent 查看已接入连接、默认模型与启用状态。</sub></p>
-    </td>
-    <td width="50%">
-      <img src="assets/screenshots/connections.zh-CN.png" alt="共享连接库视图" />
-      <p align="center"><sub><strong>共享连接库</strong> — 集中维护网关连接、刷新过期目录并查看各 Agent 引用情况。</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="assets/screenshots/form.zh-CN.png" alt="新建与编辑连接表单" />
-      <p align="center"><sub><strong>连接表单</strong> — 配置协议、网关地址、API Key 及可选目录供应商提示。</sub></p>
-    </td>
-    <td width="50%">
-      <img src="assets/screenshots/models.zh-CN.png" alt="模型选择与上限配置面板" />
-      <p align="center"><sub><strong>模型面板</strong> — 查看匹配来源、采用待确认建议、手动覆盖参数或发送测试请求。</sub></p>
-    </td>
-  </tr>
-</table>
+1. 来源主机打开模型中心 → **批量导出**，勾选连接并复制。
+2. 目标主机打开 **批量导入**，粘贴后核对勾选项，再导入。
+3. 按连接名生成的 Provider ID 匹配：相同则完整覆盖地址、协议、密钥、模型目录、手动设置以及各 Agent 的模型选择/默认模型；导入内容未包含的旧设置和绑定也会移除。
 
-<div align="center">
-  <img src="assets/screenshots/picker.zh-CN.png" alt="Paseo 新建会话模型选择器中的生成 Provider" width="75%" />
-  <p><sub><strong>新建会话选择器</strong> — 启用的 Agent + 连接组合会立即作为独立 Provider 出现。</sub></p>
-</div>
+只处理勾选项；保留被覆盖连接的内部 UUID，重复导入不生成副本；不存在的才新增。同批所选内容出现重复 ID 时会拒绝，需每个 ID 只选择一项。整批校验和提交，提交失败保留原配置。之前导出的版本 1 JSON 仍可使用。
 
-## 安装指南
+导出含 **明文 API Key**，请私下保管，不要提交 GitHub。不包含对话、模型观测、会话、Agent Profile 或生成文件路径。设备不允许直接读取剪贴板时，可以使用输入框和系统粘贴；每批最多 1000 个连接、10 MB 文本。
 
-### 环境要求
+GitHub 和插件更新同步的是 **代码**，不会自动同步密钥或连接。手机和电脑连接同一个 Paseo 主机时，本来就共用该主机的连接；两台独立主机才需要导出/导入。
 
-- 目标 daemon 主机已安装 **Paseo `>= 0.17.4`**。
-- 目标 daemon 已开启插件支持（在 **设置 → 插件** 中打开 **启用插件**，或在 daemon `config.json` 中设置 `pluginsEnabled: true`）。
-- daemon 主机已安装你计划配置的编码 Agent 对应 CLI。
+## 指标与数据说明
 
-### 通过 CLI 安装（立即可用）
+统计记录 Paseo 回合的可见终态，不等于每次底层 HTTP 请求都成功，也不衡量回答质量。首次响应和速度来自本地可见正文、思考和工具事件；流式速度按字符计算，并非 token/s；回复效率包含思考和等待。缺失观测显示未知，过去成功不保证下次可用。详细口径见 [模型记录与排序](MODEL_HISTORY.md)。
 
-直接从 GitHub 仓库安装：
+连接密钥和有限的模型记录位于 `$PASEO_HOME/plugin-data/paseo-providers-manager/`。CLI 配置也可能在 Paseo 配置或生成文件中保存密钥。观察器持久化指标和哈希回合标识，不持久化对话正文；不发送健康探测，也不自动重试模型请求。
+
+网关接收模型列表请求、用户主动测试和正常 Agent 推理请求；models.dev 元数据请求不携带网关密钥。「测试全部模型」刷新目录并检查配置，「发送测试请求」会实际发送小型推理请求。Agent CLI 自身另有网络行为。旧生成目录保留七天缓冲期后清理。
+
+修改连接名会改变 `pm-<agent>-<name>` Provider ID；插件会在支持范围内更新 Agent Profile，但不会改写已有会话记录和定时任务。修改正在使用的连接前请阅读 [功能说明](OVERVIEW.zh-CN.md)。
+
+## 开发与反馈
 
 ```bash
-paseo plugin add git:LucasLan666666/paseo-providers-manager
-```
-
-如需固定到指定发布标签：
-
-```bash
-paseo plugin add git:LucasLan666666/paseo-providers-manager --ref v0.1.0
-```
-
-确认插件已正常运行：
-
-```bash
-paseo plugin ls
-```
-
-### 在 Paseo 应用内安装
-
-1. 在目标主机打开 **设置 → 插件**。
-2. 在 **插件源（Plugin source）** 中粘贴 `git:LucasLan666666/paseo-providers-manager`。
-3. 点击 **安装插件**。
-
-> **Paseo 官方插件市场**：本项目已提交至官方插件注册表（`getpaseo/plugins`）。审核通过并在 [paseo.sh/plugins](https://paseo.sh/plugins) 正式上架后，也可通过 `paseo plugin add LucasLan666666/providers-manager` 安装官方审核固定版本。
-
-## 快速上手
-
-1. **打开 Providers Manager**：从 Paseo 侧边栏点击 **Providers Manager**，或在命令中心搜索 `Providers Manager` / `提供商`。
-2. **添加网关连接**：在某个 Agent 页面或**连接库**标签页点击添加连接，填写名称、协议、网关地址与 API Key。保存后会自动读取网关模型列表并通过 `models.dev` 匹配上限。
-3. **选择模型与参数**：勾选希望显示在新建会话选择器中的对话模型，设置默认模型，按需采用或调整**待确认**上限；也可点击**发送测试请求**验证端到端连通性。
-4. **新建会话**：打开 Paseo 新建会话选择器，即可直接选用新生成的 Provider（命名格式为 `<Agent> · <连接名称>`）。Provider ID 为 `pm-<Agent>-<连接名>`，显示在连接卡片上；连接改名或用「切换连接」换网关时 ID 随之改变，引用它的 Agent Profile 会自动改用新 ID。
-
-## 配置与行为说明
-
-### 网关地址规则
-
-- **OpenAI 兼容协议**（`chat`、`responses`）：地址按填写的**原样使用**，插件不会自动补 `/v1`。
-- **Anthropic 与 Gemini 协议**（`anthropic`、`gemini`）：既可填写主机根地址，也可带版本路径；适配器会按各自客户端约定补全 API 路径（`/v1/messages`、`/v1beta/models`）。
-
-### 模型上限、默认值与自动刷新
-
-- **OpenAI 计费档位**：OpenAI 模型默认采用 `272K` 上下文计费档位，可针对单个模型切换为完整窗口。
-- **兜底上限**：网关与 `models.dev` 均查不到的模型使用连接的兜底设置（默认上下文 `128K` / 最大输出 `16K`，可修改）。
-- **手动值优先**：手动填写的上限始终优先生效；若后续线上目录值发生变化，界面会保留对比供你选择。自动计算的最大输出不会达到或超过上下文窗口。
-- **过期目录自动刷新**：超过 **24 小时**未刷新的连接会标记为过期，并在打开管理页时自动刷新。
-
-### 语言设置
-
-在 **设置 → 插件 → Providers Manager**（或命令中心搜索 **语言**）中可选择 **跟随 Paseo**、**简体中文** 或 **English**，设置保存在当前设备。
-
-## 数据与安全
-
-- **密钥存储**：连接 API Key 以明文保存在 daemon 主机的受限插件数据目录（`$PASEO_HOME/plugin-data/paseo-providers-manager/`）；各 CLI 的启动配置也可能在 Paseo 配置或生成的本地目录中包含运行所需的密钥。
-- **密钥不回传界面**：已保存的 API Key 不会返回给 Paseo 客户端管理页。
-- **安全的连接复制**：复制连接时，仅当新地址与原地址的域名和端口完全一致时才会沿用原密钥。
-- **网络请求范围**：网关仅接收模型目录请求、用户主动触发的测试请求以及已启用 Agent 的正常模型请求；`models.dev` 查询使用独立无凭据请求。
-- **生成目录清理**：配置变更后，旧的生成目录会保留 **7 天**，避免运行中的会话丢失配置，到期后由插件自动清理未被引用的目录。
-
-## 本地开发
-
-```bash
-git clone https://github.com/LucasLan666666/paseo-providers-manager.git
-cd paseo-providers-manager
-npm install
+git clone https://github.com/TomIsFat/paseo-model-hub.git
+cd paseo-model-hub
+npm ci --ignore-scripts
 npm run typecheck
 npm test
 ```
 
-将本地目录安装到 Paseo daemon 进行调试：
+Paseo 直接编译 TypeScript，本插件无需额外运行时构建；使用宿主提供的库和 Node 标准模块。开发时按绝对路径安装本地源码，修改后类型检查并重载 `paseo-model-hub`；不要在 Paseo 管理的 Git 安装目录内直接修改。
 
-```bash
-paseo plugin install /absolute/path/to/paseo-providers-manager
-paseo plugin ls
-```
+当前 150 项自动测试覆盖适配器、存储、观察统计、选模及剪贴板迁移。本 Fork 的问题请提交到 [本仓库 Issues](https://github.com/TomIsFat/paseo-model-hub/issues)。
 
-### 目录结构
+## 来源与署名
 
-```text
-├── paseo-plugin.json     # 插件清单、市场展示元数据与多语言翻译
-├── OVERVIEW.md           # Paseo 插件市场详情页（英文）
-├── OVERVIEW.zh-CN.md     # Paseo 插件市场详情页（简体中文）
-├── index.client.tsx      # Paseo 客户端入口（页面、侧边栏、命令中心、语言设置）
-├── index.server.ts       # Paseo daemon 服务端入口（RPC 处理器）
-├── client/               # 跨平台 React Native UI 组件与状态 Hook
-├── server/               # 网关目录抓取、models.dev 匹配、各 Agent 适配器与存储
-├── shared/               # 共享 Zod RPC 契约、协议定义、容量规则与国际化
-├── tests/                # 单元测试与集成测试（tsx --test）
-└── assets/               # 插件图标、双语 Banner、真实截图与动态演示 GIF
-```
-
-## 开源协议
-
-本项目基于 [MIT License](./LICENSE) 开源。
+原项目及随附原始素材：[LucasLan666666/paseo-providers-manager](https://github.com/LucasLan666666/paseo-providers-manager)，Copyright © 2026 LucasLan666666，MIT。TomIsFat 维护的 Model Hub 增强内容也使用 [MIT 许可证](LICENSE)。保留上游 Git 历史，首次发布将本地增强内容整理为一个提交。

@@ -8,8 +8,8 @@ import { languageSettings, resolveLang, type Lang, type LanguageChoice } from ".
  */
 export const hostLabels = defineTranslations({
   resources: {
-    en: { language: "Language", openLanguage: "Providers Manager: language" },
-    "zh-CN": { language: "语言", openLanguage: "Providers Manager：语言" },
+    en: { name: "Model Hub", language: "Language", openLanguage: "Model Hub: language" },
+    "zh-CN": { name: "模型中心", language: "语言", openLanguage: "模型中心：语言" },
   },
 });
 

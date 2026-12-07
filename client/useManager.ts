@@ -1,8 +1,9 @@
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   actionRpc,
+  healthWatch,
   snapshotRpc,
   type Action,
   type Operation,
@@ -68,12 +69,22 @@ export function useManager(lang: Lang): ManagerState {
   const [busy, setBusy] = useState<string | null>(null);
   const [autoRefreshing, setAutoRefreshing] = useState(false);
   const [autoRefreshError, setAutoRefreshError] = useState<string | null>(null);
+  const latestHealth = useRef<Snapshot["health"]>(undefined);
+  const healthVersion = useRef(0);
+  useSubscription(healthWatch, {}, (health) => {
+    latestHealth.current = health;
+    healthVersion.current++;
+    if (mounted.current) setSnapshot((current) => current ? { ...current, health } : current);
+  });
 
   const reload = useCallback(async (): Promise<boolean> => {
     try {
+      const version = healthVersion.current;
       const next = await rpc.current.fetchSnapshot({ lang: langRef.current });
       if (mounted.current) {
-        setSnapshot(next);
+        // A notification arriving during the RPC is newer; preserve connection
+        // identities on push so open model selection/limit drafts are untouched.
+        setSnapshot(healthVersion.current !== version ? { ...next, health: latestHealth.current } : next);
         setLoadError(null);
       }
       return true;

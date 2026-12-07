@@ -3,12 +3,12 @@ import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { ManagerScreen } from "./client/ManagerScreen";
 import { LanguageSettingsScreen } from "./client/LanguageSettings";
 import { hostLabels } from "./client/i18n";
+import { ComposerModelPicker } from "./client/ComposerModelPicker";
 
 function ProvidersSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
   return (
     <SidebarRow
       icon="Cable"
-      label="Providers Manager"
       active={currentScreen?.screenId === "manager"}
       onPress={() => openScreen({ screenId: "manager" })}
     />
@@ -16,31 +16,32 @@ function ProvidersSidebarItem({ currentScreen, openScreen }: PluginSidebarItemPr
 }
 
 export default function contribute(client: PluginClientContext) {
+  client.addComposerItem({ id: "model-reliability", Component: ComposerModelPicker });
   client.addScreen({
     id: "manager",
-    title: "Providers Manager",
+    title: hostLabels.message("name"),
     Component: ManagerScreen,
   });
   client.addSidebarHeaderItem({
     id: "providers",
-    title: "Providers Manager",
+    title: hostLabels.message("name"),
     Component: ProvidersSidebarItem,
   });
   client.addCommandCenterItem({
     id: "open-providers",
-    title: "Providers Manager",
+    title: hostLabels.message("name"),
     icon: "Cable",
     context: "global",
     // Keywords are matched as typed; list both languages.
     keywords: [
-      "provider", "providers", "gateway", "model", "models", "catalog", "connection", "agent",
-      "供应商", "提供商", "网关", "模型", "模型目录", "连接",
+      "Model Hub", "Providers Manager", "provider", "providers", "gateway", "model", "models", "catalog", "connection", "agent",
+      "模型中心", "供应商", "提供商", "网关", "模型", "模型目录", "连接",
     ],
     onSelect({ openScreen }) {
       openScreen({ screenId: "manager" });
     },
   });
-  // Settings → Plugins → Providers Manager: 跟随 Paseo / 简体中文 / English.
+  // Settings → Plugins → Model Hub: 跟随 Paseo / 简体中文 / English.
   client.addSettingsScreen({
     id: "language",
     title: hostLabels.message("language"),

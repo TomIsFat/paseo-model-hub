@@ -16,6 +16,9 @@ import type {
   Snapshot,
 } from "../shared/contracts";
 import { codexReasoningSchema } from "../shared/contracts";
+import { compareHealth, summarizeHealth } from "../shared/health";
+import { providerIdFor } from "../shared/providerId";
+import { ModelHealthInfo } from "./ModelHealth";
 import {
   defaultModelId,
   fallbackLimits,
@@ -238,6 +241,8 @@ export function ModelSheet({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
+  const [healthOrder, setHealthOrder] = useState<"smart" | "catalog">("smart");
+  const [showHealthHelp, setShowHealthHelp] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(80);
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -490,6 +495,12 @@ export function ModelSheet({
   const probing = busy === `probe:${connection.id}`;
 
   const issueModelIds = new Set<string>([...missing, ...errorModels]);
+  const healthByModel = new Map((snapshot.health?.rows ?? [])
+    .filter((row) => row.provider === providerIdFor(agent.id, connection.slug))
+    .map((row) => [row.model, row]));
+  const activeByModel = new Map((snapshot.health?.active ?? [])
+    .filter((row) => row.provider === providerIdFor(agent.id, connection.slug))
+    .map((row) => [row.model, row.count]));
   for (const model of allModels) {
     if (!selected.includes(model.id)) continue;
     if (
@@ -497,7 +508,8 @@ export function ModelSheet({
       !model.listed ||
       !isChatModel(model) ||
       resolvedFor(model).pending ||
-      connection.probes?.[model.id]?.ok === false
+      connection.probes?.[model.id]?.ok === false ||
+      summarizeHealth(healthByModel.get(model.id)).failed > 0
     )
       issueModelIds.add(model.id);
   }
@@ -511,6 +523,10 @@ export function ModelSheet({
     if (tab === "issues") return issueModelIds.has(model.id);
     return true;
   });
+  if (healthOrder === "smart") {
+    const now = Date.now();
+    visibleModels.sort((a, b) => compareHealth(healthByModel.get(a.id), healthByModel.get(b.id), now));
+  }
   const visibleMissing = missing.filter((id) => matches(id, tr("缺失模型", "missing model")));
   const shownModels = visibleModels.slice(0, visibleLimit);
   const existingSelected = selected.filter((id) => Boolean(modelById(connection, id))).length;
@@ -600,8 +616,8 @@ export function ModelSheet({
                     tone={probe.ok ? "success" : "danger"}
                     label={
                       probe.ok
-                        ? tr(`可用 ${((probe.ms ?? 0) / 1000).toFixed(1)}s`, `Works ${((probe.ms ?? 0) / 1000).toFixed(1)}s`)
-                        : tr("测试失败", "Test failed")
+                        ? tr(`手动测试成功 · 总耗时 ${((probe.ms ?? 0) / 1000).toFixed(1)}s`, `Manual test passed · total ${((probe.ms ?? 0) / 1000).toFixed(1)}s`)
+                        : tr("手动测试失败", "Manual test failed")
                     }
                   />
                 ) : null}
@@ -609,6 +625,7 @@ export function ModelSheet({
               <Text style={t.mono} numberOfLines={1}>
                 {model.id}
               </Text>
+              {chat ? <ModelHealthInfo row={healthByModel.get(model.id)} active={activeByModel.get(model.id)} expanded={isExpanded} /> : null}
               {chat ? (
                 <View style={{ flexDirection: "row", gap: 5, flexWrap: "wrap" }}>
                   <Badge
@@ -1063,6 +1080,31 @@ export function ModelSheet({
           </View>
         </View>
 
+        <Segmented
+          value={healthOrder}
+          onChange={setHealthOrder}
+          options={[
+            { value: "smart", label: tr("按近期表现", "Recent performance") },
+            { value: "catalog", label: tr("目录顺序", "Catalog order") },
+          ]}
+          testID="ppm-health-order"
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Btn label={tr("更新统计", "Refresh statistics")} size="sm" variant="ghost"
+            onPress={() => { void reload(); }} disabled={saving || Boolean(busy)} testID="ppm-health-refresh" />
+          <Btn label={tr("统计与排序说明", "About these statistics")} size="sm" variant="ghost"
+            onPress={() => setShowHealthHelp((value) => !value)} />
+        </View>
+        <Text style={t.muted}>{tr("近 10 次实际对话 · 取消不算失败 · 响应/速度为有效观测中位数", "Last 10 actual turns · cancellations excluded · valid median response/speed")}</Text>
+        {showHealthHelp ? <View style={{ gap: 6 }}><Text style={t.muted}>
+          {tr("每个 Provider/模型只保留最近 10 个回合；取消与中断不算失败。排序先看最近 7 天的平滑成功率，再看首次响应、流式速度、回复效率；各项满 3 次才参与，同分优先有有效测量的模型。流式速度只测正文连续流出阶段，不含首块和首次等待；遇到思考、工具或新消息重新计时。整块回复只显示包含思考与等待的回复效率，两项分开统计和比较。旧文字速度保留为回复效率。仅调整本列表显示顺序。",
+            "Keeps the last 10 turns per provider/model. Canceled/interrupted turns are not failures. Ranking uses reliability within 7 days, then first response, text flow and reply efficiency; each timing needs 3 samples, with measured values winning ties. Text flow measures subsequent body delivery, restarting at reasoning, tools or new messages. Whole replies retain reply efficiency including thinking and waits. The two metrics are compared separately; old text speeds remain as efficiency. Only this list is reordered.")}
+        </Text>
+        <Text style={t.muted}>
+          {tr("文字按 Unicode 字符计数，不是 token。流式速度反映实际收到正文的快慢，仍受网络缓冲和未显式上报的停顿影响。回复效率扣除工具和授权等待的区间并集，≈ 表示部分工具耗时未能分离。首次响应不等最终答案。断线丢失正文时不计算速度。更新统计只读取本地记录。",
+            "Counts Unicode characters, not tokens. Text flow reflects observed body delivery and remains affected by buffering and unreported stalls. Reply efficiency subtracts the union of tool/permission waits; ≈ means some tool time could not be separated. First response does not wait for the final answer. Lost stream observations invalidate speed. Refresh only reads local records.")}
+        </Text></View> : null}
+        {snapshot.health?.available === false ? <Notice tone="warning">{tr("观测记录暂不可用；模型运行不受影响。", "Observation history is unavailable; model execution is unaffected.")}</Notice> : null}
         <Segmented
           value={tab}
           onChange={setTab}

@@ -21,6 +21,7 @@ import {
 } from "./state";
 import { Storage } from "./storage";
 import { count, L } from "./i18n";
+import { exportProviders, importProviders } from "./provider-transfer";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -181,6 +182,10 @@ export class Manager {
     });
   }
 
+  exportProviders(connections: string[], paseo: PaseoApi) {
+    return this.serial(async () => exportProviders(await this.storage.load(paseo), connections));
+  }
+
   /**
    * Real requests can take a while; send them outside the serial queue so other
    * actions are not blocked, then record the results in a short commit.
@@ -224,6 +229,14 @@ export class Manager {
       let savedConnection: string | undefined;
       let testIssues = false;
       switch (action.type) {
+        case "importProviders": {
+          const imported = importProviders(next, action.providers);
+          message = L(
+            `已导入 ${imported.count} 个 Provider：覆盖 ${imported.overwritten} 个，新增 ${imported.created} 个。`,
+            `Imported ${imported.count} providers: ${imported.overwritten} overwritten, ${imported.created} added.`,
+          );
+          break;
+        }
         case "testConnection": {
           const conn = findConnection(next, action.connection);
           await refresh(conn);

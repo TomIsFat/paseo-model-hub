@@ -9,7 +9,7 @@ import { pick, resolveLang, type LanguageChoice } from "../shared/i18n";
 import { useLanguage } from "./i18n";
 
 /**
- * Settings → Plugins → Providers Manager. The option labels name each language
+ * Settings → Plugins → Model Hub. The option labels name each language
  * in itself, so they are readable whatever is currently selected.
  */
 export function LanguageSettingsScreen(_props: PluginSurfaceProps) {

@@ -1,16 +1,16 @@
 {
-  "name": "paseo-providers-manager",
+  "name": "paseo-model-hub",
   "private": true,
-  "version": "0.2.0",
-  "description": "Manage shared AI gateway connections, model limits, and per-agent model pickers across Paseo coding agents.",
+  "version": "0.3.0",
+  "description": "Manage AI gateway connections, model settings, recent performance, and clipboard import/export in Paseo.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LucasLan666666/paseo-providers-manager.git"
+    "url": "https://github.com/TomIsFat/paseo-model-hub.git"
   },
-  "homepage": "https://github.com/LucasLan666666/paseo-providers-manager#readme",
+  "homepage": "https://github.com/TomIsFat/paseo-model-hub#readme",
   "bugs": {
-    "url": "https://github.com/LucasLan666666/paseo-providers-manager/issues"
+    "url": "https://github.com/TomIsFat/paseo-model-hub/issues"
   },
   "keywords": [
     "paseo",
@@ -32,7 +32,9 @@
     "index.server.tsx",
     "client/",
     "server/",
-    "shared/"
+    "shared/",
+    "MODEL_HISTORY.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

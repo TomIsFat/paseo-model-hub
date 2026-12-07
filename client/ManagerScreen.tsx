@@ -14,6 +14,7 @@ import { AgentRail } from "./AgentRail";
 import { AgentView } from "./AgentView";
 import { ConnectionForm } from "./ConnectionForm";
 import { ConnectionLibrary } from "./ConnectionLibrary";
+import { ProviderTransferActions } from "./ProviderTransfer";
 import { agentsUsing, bindingFor, connectionById } from "./derive";
 import { count, protocolLabel } from "./format";
 import { ModelSheet } from "./ModelSheet";
@@ -398,6 +399,7 @@ function Manager(props: PluginScreenProps) {
               disabled={!snapshot}
               testID="ppm-new-connection"
             />
+            <ProviderTransferActions manager={manager} />
           </View>
         </View>
 

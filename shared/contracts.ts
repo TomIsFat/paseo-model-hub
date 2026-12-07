@@ -1,7 +1,8 @@
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { langSchema } from "./i18n";
 import { SLUG_PATTERN } from "./providerId";
+import { healthSnapshotSchema } from "./health";
 
 /** The client's resolved language; optional so an older client still works. */
 const withLang = z.object({ lang: langSchema.optional() });
@@ -122,6 +123,47 @@ export const bindingSchema = z.object({
   /** Model new sessions start with; absent means the first selected chat model. */
   default: id.optional(),
 });
+
+/** Portable configuration only: no local ids, generated paths or health history. */
+const portableProvider = connectionSchema.pick({
+  name: true, url: true, protocol: true, catalogProvider: true,
+  models: true, fallback: true, settings: true,
+}).extend({
+  name: id.trim().min(1),
+  url: z.url({ protocol: /^https?$/ }).refine((value) => {
+    const url = new URL(value);
+    return !url.username && !url.password && !url.search && !url.hash;
+  }),
+  key: z.string().max(65536),
+  models: z.array(model.omit({ fresh: true })).max(10000),
+  bindings: z.array(bindingSchema.omit({ connection: true })).max(agentIds.length),
+}).superRefine((provider, ctx) => {
+  const models = new Set(provider.models.map((model) => model.id));
+  const safeId = (value: string) => !Object.hasOwn(Object.prototype, value) && value !== "prototype";
+  if (models.size !== provider.models.length || [...models].some((id) => !safeId(id)) ||
+      Object.keys(provider.settings ?? {}).some((id) => !safeId(id)))
+    ctx.addIssue({ code: "custom", message: "Invalid or duplicate model id" });
+  if (new Set(provider.bindings.map((binding) => binding.agent)).size !== provider.bindings.length)
+    ctx.addIssue({ code: "custom", message: "Duplicate agent binding" });
+  for (const binding of provider.bindings) {
+    if (new Set(binding.selected).size !== binding.selected.length ||
+        binding.selected.some((id) => !models.has(id)) ||
+        (binding.default !== undefined && !binding.selected.includes(binding.default)))
+      ctx.addIssue({ code: "custom", message: "Invalid model selection" });
+  }
+});
+export const providerTransferSchema = z.object({
+  format: z.literal("paseo-providers-manager"),
+  version: z.literal(1),
+  providers: z.array(portableProvider).min(1).max(1000),
+});
+export type ProviderTransfer = z.infer<typeof providerTransferSchema>;
+export type PortableProvider = ProviderTransfer["providers"][number];
+export const exportProvidersRpc = defineRpc({
+  name: "manager.export-providers",
+  input: z.object({ connections: z.array(z.uuid()).min(1).max(1000) }).extend(withLang.shape),
+  output: providerTransferSchema,
+});
 const descriptor = z.object({
   id: agent,
   label: z.string(),
@@ -132,6 +174,7 @@ const snapshot = z.object({
   agents: z.array(descriptor),
   connections: z.array(connectionSchema),
   bindings: z.array(bindingSchema),
+  health: healthSnapshotSchema.optional(),
   /** Icons Paseo reports for agents (plugin providers such as Muse), keyed by agent id. */
   icons: z.record(z.string(), z.string().max(65536)).optional(),
 });
@@ -154,6 +197,7 @@ const settingChange = z.discriminatedUnion("field", [
   }),
 ]);
 const action = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("importProviders"), providers: providerTransferSchema.shape.providers }),
   z.object({
     type: z.literal("saveConnection"),
     id: connection.optional(),
@@ -218,6 +262,11 @@ export const snapshotRpc = defineRpc({
   name: "manager.snapshot",
   input: withLang,
   output: snapshot,
+});
+export const healthWatch = defineSubscription({
+  name: "manager.health.watch",
+  input: z.object({}),
+  event: healthSnapshotSchema,
 });
 const operation = z.object({
   message: z.string(),

@@ -1,2 +1,11 @@
 node_modules/
 .tmp/
+.verification-home/
+artifacts/
+
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store

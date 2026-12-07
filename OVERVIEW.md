@@ -1,6 +1,8 @@
-# Providers Manager
+# Model Hub
 
-Open Providers Manager from the Paseo sidebar: pick an agent, add or reuse a gateway connection, and choose which models appear in the new-session picker. Each model's context window, max output and capabilities (reasoning, image input, tool calls) are stored on the connection and shared by every agent that uses it; the model selection and default model belong to each agent. Changing a shared connection's URL or key updates every configuration that uses it.
+Model Hub extends [Providers Manager by LucasLan666666](https://github.com/LucasLan666666/paseo-providers-manager) with recent-performance model selection and clipboard import/export.
+
+Open Model Hub from the Paseo sidebar: pick an agent, add or reuse a gateway connection, and choose which models appear in the new-session picker. Each model's context window, max output and capabilities (reasoning, image input, tool calls) are stored on the connection and shared by every agent that uses it; the model selection and default model belong to each agent. Changing a shared connection's URL or key updates every configuration that uses it.
 
 Requires Paseo 0.17.4 or a later compatible version, with each agent's CLI installed on the daemon host. The manager shows how each agent connects:
 
@@ -14,6 +16,22 @@ Requires Paseo 0.17.4 or a later compatible version, with each agent's CLI insta
 - **Muse Code / Hoplite**: no verifiable custom inference gateway; only their own account model lists can be checked and used.
 
 OpenAI-compatible gateway URLs are used exactly as entered; the plugin never adds `/v1` to them. Anthropic and Gemini gateways accept either the host root or a versioned base, and their own API path (`/v1/messages`, `/v1beta/models`) is added as their clients expect.
+
+## Model selection and recent performance
+
+The composer's Available models action ranks enabled models across gateways for a new conversation. Existing conversations can select models from their current provider. It retains at most the last 10 observed turns per managed model, showing success/failure, first response, text flow or whole-reply efficiency. These measurements reflect locally observed events, not standardized token throughput or future availability. The observer stores metrics and hashed turn identifiers, not conversation text; it sends no probe requests. See the repository's model history documentation for the definitions.
+
+Only one manager may be enabled on a host: Model Hub shares its data directory and generated provider IDs with the upstream Providers Manager and the earlier local history extension. Disable the other manager before enabling this one. Updating the plugin updates code; it does not synchronize keys or settings between hosts.
+
+## Clipboard import and export
+
+The manager's **Export providers** and **Import providers** buttons list providers by connection, with every row selected initially. Toggle individual rows or use Select all / Deselect all.
+
+- **Export**: choose connections and click Copy selected to copy JSON directly to this device's clipboard. The bundle includes URLs, protocols, **API keys in plain text**, model catalogs and manual settings, plus each agent's selected and default models.
+- **Import**: the dialog tries to read the clipboard, then previews the providers before Import selected. If direct clipboard reading is unavailable, paste into the field using the OS Paste action or Ctrl+V / Cmd+V and click Read provider list. Only version 1 JSON exported by this plugin is accepted.
+- Import matches the provider identity derived from the connection name. Matching IDs overwrite the URL, protocol, API key, model catalog, manual settings and the complete set of agent model selections/defaults, removing old settings or bindings omitted from the bundle. Unknown IDs are added. Existing internal connection UUIDs are retained, so repeated imports do not create copies; older version 1 exports remain compatible. Duplicate IDs within the selected batch are rejected: select one entry per ID. The batch is validated and committed together; failure preserves the previous configuration.
+- Bundles omit conversation history, health statistics, sessions, agent profiles and machine-specific generated paths. Import regenerates agent provider configurations locally without immediately requesting the gateway; transferred model catalogs can be refreshed normally afterward.
+- Treat the clipboard bundle as a credential. If copying fails, the dialog offers text for manual copying. Each batch supports up to 1000 connections and 10 MB of text.
 
 ## Context window and max output
 
@@ -44,8 +62,8 @@ Upgrading from an earlier version replaces the old IDs, which end in the connect
 
 ## Language
 
-Under Settings → Plugins → Providers Manager, choose “Follow Paseo”, “简体中文” or “English”. The choice is stored on the current device.
+Under Settings → Plugins → Model Hub, choose “Follow Paseo”, “简体中文” or “English”. The choice is stored on the current device.
 
 ## Data and security
 
-Connection keys are stored in plain text in the restricted data directory `$PASEO_HOME/plugin-data/paseo-providers-manager/` on the daemon host, and each CLI's launch configuration may also contain the key in Paseo's config or in generated local files. Saved keys are never returned to the manager page. A gateway receives model-list requests, test requests and the model requests of the agents you enable; a copied connection reuses the original key only for the same host and port. models.dev requests go out without credentials. Each enabled combination becomes its own Paseo provider, named after the agent and connection; generated directories are kept for a while after a change so running sessions keep their configuration, then the plugin cleans them up.
+Connection keys are stored in plain text in the restricted data directory `$PASEO_HOME/plugin-data/paseo-providers-manager/` on the daemon host, and each CLI's launch configuration may also contain the key in Paseo's config or in generated local files. Normal lists and editing forms do not return saved keys; explicit export sends the selected connections' keys to the client for copying to the clipboard. A gateway receives model-list requests, test requests and the model requests of the agents you enable; a copied connection reuses the original key only for the same host and port. models.dev requests go out without credentials. Each enabled combination becomes its own Paseo provider, named after the agent and connection; generated directories are kept for a while after a change so running sessions keep their configuration, then the plugin cleans them up.

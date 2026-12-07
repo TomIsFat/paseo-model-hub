@@ -4,10 +4,15 @@ import { readFile, stat } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 import { Jobs } from "./server/jobs";
 import { Manager } from "./server/manager";
+import { HealthObserver } from "./server/health-observer";
+import { modelPickerChoices } from "./server/model-picker";
+import { modelPickerRpc } from "./shared/model-picker";
 import {
   actionRpc,
+  exportProvidersRpc,
   agentIds,
   jobRpc,
+  healthWatch,
   snapshotRpc,
   nativeCatalogRpc,
   type Action,
@@ -68,6 +73,22 @@ export default function contribute(server: PluginServerContext) {
     join(home, "plugin-data", "paseo-providers-manager"),
   );
   const jobs = new Jobs();
+  const health = new HealthObserver(join(home, "plugin-data", "paseo-providers-manager"));
+  health.register(server);
+  server.handle(modelPickerRpc, async (_input, { paseo }) => {
+    await health.ready;
+    await health.sync(paseo);
+    const [snapshot, { config }] = await Promise.all([manager.snapshot(paseo), paseo.config.get()]);
+    return { choices: modelPickerChoices(snapshot, config.providers), health: health.snapshot() };
+  });
+  server.handle(healthWatch, (_input, { push, signal, paseo }) => {
+    // Returning void keeps the subscription open. No vendor calls or polling.
+    void health.ready.then(async () => {
+      if (signal.aborted) return;
+      await health.sync(paseo);
+      health.feed.subscribe(push, signal);
+    });
+  });
   server.addHook("agent.open.before", async ({ request }, { paseo }) => {
     // pm-opencode-* (and ppm-opencode-* from before the prefix change).
     if (!/^p?pm-opencode-/.test(request.provider)) return;
@@ -100,18 +121,23 @@ export default function contribute(server: PluginServerContext) {
   // Every handler runs in the language the client asked for (server/i18n.ts).
   server.handle(jobRpc, ({ job, lang }) => withLang(lang, () => jobs.wait(job)));
   server.handle(snapshotRpc, ({ lang }, { paseo }) =>
-    withLang(lang, async () => ({
-      ...(await manager.snapshot(paseo)),
-      icons: await agentIcons(paseo),
-    })),
+    withLang(lang, async () => {
+      const snapshot = await manager.snapshot(paseo);
+      await health.ready;
+      await health.sync(paseo);
+      return { ...snapshot, health: health.snapshot(), icons: await agentIcons(paseo) };
+    }),
   );
   server.handle(actionRpc, ({ lang, ...action }, { paseo }) =>
-    withLang(lang, () => jobs.start(manager.action(action as Action, paseo))),
+    withLang(lang, () => jobs.start(manager.action(action as Action, paseo).finally(() => health.sync(paseo, true)))),
+  );
+  server.handle(exportProvidersRpc, ({ connections, lang }, { paseo }) =>
+    withLang(lang, () => manager.exportProviders(connections, paseo)),
   );
   server.handle(nativeCatalogRpc, ({ agent, cwd, lang }, { paseo }) =>
     withLang(lang, () => nativeModels(agent, cwd, paseo)),
   );
-  return () => jobs.dispose();
+  return async () => { jobs.dispose(); await health.dispose(); };
 }
 
 async function nativeModels(agent: AgentId, cwd: string | undefined, paseo: PaseoApi) {
