@@ -104,7 +104,10 @@ export function codexCatalog(
       continue;
     }
     const mappedSlug = model.codexReasoning?.model;
-    const mapped = mappedSlug ? bySlug.get(mappedSlug) : undefined;
+    // A gateway may prefix the bundled ID with route segments. Match the last
+    // segment exactly, while keeping the complete ID for the generated route.
+    const routedSlug = model.id.slice(model.id.lastIndexOf("/") + 1);
+    const mapped = bySlug.get(mappedSlug ?? routedSlug);
     if (mappedSlug && !mapped) {
       throw new Error(L(
         `${model.id} 的 Codex 映射 ${mappedSlug} 不在捆绑目录中。`,

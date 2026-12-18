@@ -7,7 +7,7 @@ Open Model Hub from the Paseo sidebar: pick an agent, add or reuse a gateway con
 Requires Paseo 0.17.4 or a later compatible version, with each agent's CLI installed on the daemon host. The manager shows how each agent connects:
 
 - **Claude Code**: Anthropic Messages gateway. Limits are written only for models Claude Code doesn't know, or for manual values.
-- **Codex**: OpenAI Responses gateway. Models in Codex's built-in table keep its limits and reasoning effort options; per-connection alias mapping, effort allowlists, and manual overrides go into a generated model catalog.
+- **Codex**: OpenAI Responses gateway. Models in Codex's built-in table keep their limits and reasoning effort options. For gateway aliases, Model Hub matches the exact model name after the last slash, for example auto/gpt-6.3-astra uses the bundled gpt-6.3-astra reasoning options, and preserves the full gateway ID. Manual mapping and per-connection effort limits remain available.
 - **GitHub Copilot**: Chat Completions, Responses or Anthropic Messages gateway, through the Copilot CLI's providers file.
 - **OpenCode**: Chat Completions, Responses or Anthropic Messages gateway, with per-model context window, max output and capabilities stored in private files and injected when opening a session so multiple gateways stay isolated.
 - **Pi / Oh My Pi**: Chat Completions, Responses or Anthropic Messages gateway, with per-model context window, max output and capabilities.

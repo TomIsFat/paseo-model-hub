@@ -51,7 +51,7 @@ paseo plugin update paseo-model-hub
 | Agent | 支持范围 |
 | --- | --- |
 | Claude Code | Anthropic Messages |
-| Codex | OpenAI Responses，支持模型别名和思考强度设置 |
+| Codex | OpenAI Responses。支持完整模型 ID、手动映射及末尾斜杠后的精确模型名匹配，并保留网关路由。 |
 | GitHub Copilot | Chat Completions、Responses、Anthropic Messages |
 | OpenCode | Chat Completions、Responses、Anthropic Messages |
 | Pi / Oh My Pi | Chat Completions、Responses、Anthropic Messages |

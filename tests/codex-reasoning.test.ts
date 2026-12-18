@@ -82,6 +82,42 @@ test("Codex provider publishes catalog reasoning options and keeps context overr
   assert.equal(alias?.default_reasoning_level, compact.thinkingOptions?.find(({ isDefault }) => isDefault)?.id);
 });
 
+test("Codex maps route-prefixed bundled IDs and keeps the full gateway ID", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "ppm-codex-routes-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const astra = {
+    slug: "gpt-6.3-astra",
+    default_reasoning_level: "low",
+    supported_reasoning_levels: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"].map(effort => ({ effort })),
+  };
+  const routed = "auto/gpt-6.3-astra";
+  const provider = await buildProvider("codex", connection, [
+    { id: routed, label: "Astra", context: 922000 },
+    { id: "relay/auto/gpt-6.3-astra", label: "Nested", codexReasoning: { efforts: ["high"] } },
+    { id: "other/gpt-6.3-astra", label: "Override", codexReasoning: { model: "gpt-6-luna" } },
+    { id: "off/gpt-6.3-astra", label: "Off", reasoningOverride: false },
+    { id: "auto/gpt-6.3-astra-extra", label: "Unknown", context: 32000 },
+    { id: "auto/gpt-6.3-sol", label: "Unknown version" },
+    { id: "auto/gpt-6", label: "Partial" },
+  ], dir, { codexCatalog: [...bundled, astra] });
+  const [auto, nested, manual, off, ...unknown] = ProviderOverrideSchema.parse(provider).models!;
+  assert.equal(auto.id, routed);
+  assert.ok(provider.command?.includes('model="auto/gpt-6.3-astra"'));
+  assert.deepEqual(auto.thinkingOptions?.map(o => o.id), astra.supported_reasoning_levels.map(l => l.effort));
+  assert.equal(auto.thinkingOptions?.find(o => o.isDefault)?.id, "low");
+  assert.deepEqual(nested.thinkingOptions, [{ id: "high", label: "high", isDefault: true }]);
+  assert.deepEqual(manual.thinkingOptions?.map(o => o.id), ["medium", "max"]);
+  assert.deepEqual(off.thinkingOptions, []);
+  assert.ok(unknown.every(m => m.thinkingOptions === undefined));
+  const { models } = JSON.parse(await readFile(join(dir, "codex", "models.json"), "utf8")) as { models: CodexModelInfo[] };
+  const alias = models.find(m => m.slug === routed);
+  assert.equal(alias?.context_window, 922000);
+  assert.deepEqual(alias?.supported_reasoning_levels, astra.supported_reasoning_levels);
+  assert.equal(models.find(m => m.slug === nested.id)?.default_reasoning_level, "high");
+  assert.deepEqual(models.find(m => m.slug === off.id)?.supported_reasoning_levels, []);
+  assert.deepEqual(models.find(m => m.slug === astra.slug), astra);
+});
+
 test("a bundled exact alias entry wins and an unavailable catalog yields plain choices", async () => {
   const model = { id: "gpt-5.5-openai-compact", label: "Compact" };
   const models = [{ ...model, codexReasoning: { model: "gpt-5.5" } }];

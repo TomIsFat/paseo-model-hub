@@ -7,7 +7,7 @@
 需要 Paseo 0.17.4 或更新的兼容版本，并在 daemon 所在主机安装相应 CLI。管理页会显示每个 Agent 的接入方式：
 
 - **Claude Code**：Anthropic Messages 网关。只有 Claude Code 不认识的模型，或手动填写的值，才会写入上限。
-- **Codex**：OpenAI Responses 网关。精确匹配 Codex 内置表的模型保留其上限和推理强度档位；按连接配置的别名映射、允许档位和手动值写入生成的模型目录。
+- **Codex**：OpenAI Responses 网关。Codex 内置模型保留上限和推理强度档位。网关别名按最后一个斜杠后的完整模型名自动匹配，例如 auto/gpt-6.3-astra 沿用捆绑模型 gpt-6.3-astra 的推理档位，并保留完整网关 ID。仍可手动映射和按连接限制档位。
 - **GitHub Copilot**：Chat Completions、Responses 或 Anthropic Messages 网关，通过 Copilot CLI 的 providers 配置。
 - **OpenCode**：Chat Completions、Responses 或 Anthropic Messages 网关，逐模型上限、能力与密钥写入私有文件，并在打开会话时按连接注入以隔离多个网关。
 - **Pi / Oh My Pi**：Chat Completions、Responses 或 Anthropic Messages 网关，逐模型写入上下文窗口、最大输出和能力。

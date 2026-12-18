@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Automatically map route-prefixed Codex model IDs to bundled reasoning options when their final path segment exactly matches a bundled model. Keep the full gateway ID and preserve manual mappings and effort allowlists.
+- Regenerate existing Codex provider configurations so the new matching applies after updating.
+
 ## 0.3.0
 
 First Model Hub release, based on Providers Manager 0.2.0 by LucasLan666666.

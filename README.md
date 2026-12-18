@@ -51,7 +51,7 @@ Current interface with synthetic connections and model observations:
 | Agent | Connection support |
 | --- | --- |
 | Claude Code | Anthropic Messages |
-| Codex | OpenAI Responses, including model aliases and reasoning effort settings |
+| Codex | OpenAI Responses. Matches full bundled IDs, manual mappings, and exact model names after the last slash, preserving gateway routes. |
 | GitHub Copilot | Chat Completions, Responses, Anthropic Messages |
 | OpenCode | Chat Completions, Responses, Anthropic Messages |
 | Pi / Oh My Pi | Chat Completions, Responses, Anthropic Messages |

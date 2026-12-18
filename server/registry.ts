@@ -32,10 +32,11 @@ const hashOf = (value: unknown) =>
  * without private XDG roots, antigravity sharing ~/.gemini.
  * v3: codex publishes per-model thinkingOptions and per-connection alias/effort
  * overrides; opencode stores config & key in private files injected at session open.
+ * v4: codex automatically maps route-prefixed bundled model IDs.
  */
 const GENERATOR_VERSIONS: Partial<Record<Binding["agent"], number>> = {
   claude: 2,
-  codex: 3,
+  codex: 4,
   pi: 2,
   omp: 2,
   opencode: 3,

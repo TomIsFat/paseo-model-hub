@@ -1,7 +1,7 @@
 {
   "name": "paseo-model-hub",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Manage AI gateway connections, model settings, recent performance, and clipboard import/export in Paseo.",
   "license": "MIT",
   "repository": {
